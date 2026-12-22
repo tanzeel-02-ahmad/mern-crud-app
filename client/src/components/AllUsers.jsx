@@ -10,6 +10,7 @@ import {
   Button,
   Typography,
   Box,
+  CircularProgress,
   styled,
 } from "@mui/material";
 import { Link } from "react-router-dom";
@@ -48,9 +49,11 @@ const TRow = styled(TableRow)(({ theme }) => ({
 
 const AllUsers = () => {
   const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const getAllUsers = useCallback(async () => {
+    setLoading(true);
     try {
       const response = await getUsers();
       if (!response?.data) return;
@@ -58,6 +61,8 @@ const AllUsers = () => {
       setError("");
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to fetch users.");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -102,35 +107,59 @@ const AllUsers = () => {
             </THead>
           </TableHead>
           <TableBody>
-            {users.map((user) => (
-              <TRow key={user._id}>
-                <TableCell>{user._id}</TableCell>
-                <TableCell>{user.name}</TableCell>
-                <TableCell>{user.username}</TableCell>
-                <TableCell>{user.email}</TableCell>
-                <TableCell>{user.phone}</TableCell>
-                <TableCell sx={{ whiteSpace: "nowrap" }}>
-                  <Button
-                    color="primary"
-                    variant="contained"
-                    size="small"
-                    style={{ marginRight: 10 }}
-                    component={Link}
-                    to={`/edit/${user._id}`}
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                  <Box
+                    sx={{
+                      display: "flex",
+                      justifyContent: "center",
+                      alignItems: "center",
+                      gap: 1.5,
+                    }}
                   >
-                    Edit
-                  </Button>
-                  <Button
-                    color="secondary"
-                    variant="contained"
-                    size="small"
-                    onClick={() => deleteUserData(user._id)}
-                  >
-                    Delete
-                  </Button>
+                    <CircularProgress size={24} />
+                    <Typography variant="body1">Loading users...</Typography>
+                  </Box>
                 </TableCell>
-              </TRow>
-            ))}
+              </TableRow>
+            ) : users.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                  <Typography variant="body1">No users found.</Typography>
+                </TableCell>
+              </TableRow>
+            ) : (
+              users.map((user) => (
+                <TRow key={user._id}>
+                  <TableCell>{user._id}</TableCell>
+                  <TableCell>{user.name}</TableCell>
+                  <TableCell>{user.username}</TableCell>
+                  <TableCell>{user.email}</TableCell>
+                  <TableCell>{user.phone}</TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>
+                    <Button
+                      color="primary"
+                      variant="contained"
+                      size="small"
+                      style={{ marginRight: 10 }}
+                      component={Link}
+                      to={`/edit/${user._id}`}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      color="secondary"
+                      variant="contained"
+                      size="small"
+                      onClick={() => deleteUserData(user._id)}
+                    >
+                      Delete
+                    </Button>
+                  </TableCell>
+                </TRow>
+              ))
+            )}
           </TableBody>
         </StyledTable>
       </TableContainer>
