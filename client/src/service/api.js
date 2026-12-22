@@ -1,43 +1,16 @@
 import axios from "axios";
 
-const URL = process.env.REACT_APP_API_URL || "http://localhost:8000";
+const rawUrl = process.env.REACT_APP_API_URL || "http://localhost:8000";
+const URL = rawUrl.replace(/\/+$/, "");
 
-export const addUser = async (data) => {
-  try {
-    return await axios.post(`${URL}/add`, data);
-  } catch (error) {
-    throw error;
-  }
-};
+export const addUser = (data) => axios.post(`${URL}/add`, data);
 
-export const getUsers = async () => {
-  try {
-    return await axios.get(`${URL}/all`);
-  } catch (error) {
-    throw error;
-  }
-};
+export const getUsers = () => axios.get(`${URL}/all`);
 
-export const getUserById = async (id) => {
-  try {
-    return await axios.get(`${URL}/${id}`);
-  } catch (error) {
-    throw error;
-  }
-};
+export const getUserById = (id) => axios.get(`${URL}/${id}`);
 
-export const editUser = async (id, user) => {
-  try {
-    return await axios.put(`${URL}/${id}`, user);
-  } catch (error) {
-    throw error;
-  }
-};
+export const editUser = (id, user) => axios.put(`${URL}/${id}`, user);
 
-export const deleteUser = async (id) => {
-  try {
-    return await axios.delete(`${URL}/${id}`);
-  } catch (error) {
-    throw error;
-  }
-};
+export const deleteUser = (id) => axios.delete(`${URL}/${id}`);
+
+export const deleteAllUsers = () => axios.delete(`${URL}/all`);

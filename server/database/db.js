@@ -5,6 +5,8 @@ if (!cached) {
   cached = global._mongooseCache = { conn: null, promise: null };
 }
 
+const DEFAULT_CLUSTER_HOST = "crud-app.dfzzphu.mongodb.net";
+
 const Connection = async (username, password) => {
   if (!username || !password) {
     throw new Error("Missing DB_USERNAME or DB_PASSWORD environment variables");
@@ -15,8 +17,9 @@ const Connection = async (username, password) => {
   }
 
   if (!cached.promise) {
+    const clusterHost = process.env.DB_CLUSTER || DEFAULT_CLUSTER_HOST;
     const encodedPassword = encodeURIComponent(password);
-    const URL = `mongodb+srv://${username}:${encodedPassword}@crud-app.dfzzphu.mongodb.net/?retryWrites=true&w=majority`;
+    const URL = `mongodb+srv://${username}:${encodedPassword}@${clusterHost}/?retryWrites=true&w=majority`;
 
     cached.promise = mongoose
       .connect(URL, {
@@ -25,14 +28,21 @@ const Connection = async (username, password) => {
       .then((mongooseInstance) => {
         console.log("Database connected successfully");
         return mongooseInstance;
+      })
+      .catch((error) => {
+        cached.promise = null;
+        console.error(
+          "Error while connecting with the database:",
+          error.message,
+        );
+        throw error;
       });
   }
 
   try {
     cached.conn = await cached.promise;
   } catch (error) {
-    cached.promise = null;
-    console.log("Error while connecting with the database", error.message);
+    cached.conn = null;
     throw error;
   }
 
