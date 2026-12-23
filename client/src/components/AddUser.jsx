@@ -10,6 +10,10 @@ import {
 } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import { addUser } from "../service/api";
+import {
+  validateFields,
+  resolveDuplicateFieldFromMessage,
+} from "../utils/validation";
 
 const initialValue = {
   name: "",
@@ -37,6 +41,7 @@ const Container = styled(Box)(({ theme }) => ({
 
 const AddUser = () => {
   const [user, setUser] = useState(initialValue);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const isMountedRef = useRef(true);
@@ -52,8 +57,15 @@ const AddUser = () => {
   }, []);
 
   const onValueChange = (e) => {
+    const { name: fieldName, value } = e.target;
     setError("");
-    setUser((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    setFieldErrors((prev) => {
+      if (!prev[fieldName]) return prev;
+      const updated = { ...prev };
+      delete updated[fieldName];
+      return updated;
+    });
+    setUser((prev) => ({ ...prev, [fieldName]: value }));
   };
 
   const handleSubmit = async (e) => {
@@ -67,16 +79,14 @@ const AddUser = () => {
       phone: phone.trim(),
     };
 
-    if (
-      !cleaned.name ||
-      !cleaned.username ||
-      !cleaned.email ||
-      !cleaned.phone
-    ) {
-      setError("All fields are required.");
+    const nextFieldErrors = validateFields(cleaned);
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError(Object.values(nextFieldErrors)[0]);
       return;
     }
 
+    setFieldErrors({});
     setSubmitting(true);
     try {
       await addUser(cleaned);
@@ -85,7 +95,14 @@ const AddUser = () => {
       });
     } catch (err) {
       if (isMountedRef.current) {
-        setError(err?.response?.data?.message || "Failed to add user.");
+        const msg = err?.response?.data?.message || "Failed to add user.";
+        if (err?.response?.status === 409) {
+          const dupField = resolveDuplicateFieldFromMessage(msg);
+          if (dupField) {
+            setFieldErrors({ [dupField]: msg });
+          }
+        }
+        setError(msg);
         setSubmitting(false);
       }
     }
@@ -106,7 +123,8 @@ const AddUser = () => {
         name="name"
         value={name}
         id="name-input"
-        helperText="Required (up to 100 characters)"
+        error={Boolean(fieldErrors.name)}
+        helperText={fieldErrors.name || "Required (up to 100 characters)"}
         disabled={submitting}
       />
       <TextField
@@ -116,7 +134,10 @@ const AddUser = () => {
         name="username"
         value={username}
         id="username-input"
-        helperText="Required, unique (up to 40 characters)"
+        error={Boolean(fieldErrors.username)}
+        helperText={
+          fieldErrors.username || "Required, unique (up to 40 characters)"
+        }
         disabled={submitting}
       />
       <TextField
@@ -127,7 +148,10 @@ const AddUser = () => {
         name="email"
         value={email}
         id="email-input"
-        helperText="Required, unique (e.g., name@example.com)"
+        error={Boolean(fieldErrors.email)}
+        helperText={
+          fieldErrors.email || "Required, unique (e.g., name@example.com)"
+        }
         disabled={submitting}
       />
       <TextField
@@ -137,7 +161,11 @@ const AddUser = () => {
         name="phone"
         value={phone}
         id="phone-input"
-        helperText="Required (7-20 digits, spaces/dashes/+/() allowed)"
+        error={Boolean(fieldErrors.phone)}
+        helperText={
+          fieldErrors.phone ||
+          "Required (7-20 digits, spaces/dashes/+/() allowed)"
+        }
         disabled={submitting}
       />
       <FormControl>

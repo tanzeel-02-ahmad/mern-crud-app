@@ -2,6 +2,9 @@ import mongoose from "mongoose";
 import User from "../schema/user-schema.js";
 import Connection from "../database/db.js";
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_REGEX = /^[+]?[\d\s\-()]{7,20}$/;
+
 const ensureDbConnection = async () => {
   await Connection(process.env.DB_USERNAME, process.env.DB_PASSWORD);
 };
@@ -51,6 +54,14 @@ const validateUserPayload = (payload) => {
     }
   }
 
+  if (!EMAIL_REGEX.test(payload.email)) {
+    return "Please provide a valid email address";
+  }
+
+  if (!PHONE_REGEX.test(payload.phone)) {
+    return "Please provide a valid phone number";
+  }
+
   return null;
 };
 
@@ -60,6 +71,12 @@ const resolveDuplicateField = (error) => {
 
   const keyValueField = Object.keys(error?.keyValue || {})[0];
   if (keyValueField) return keyValueField;
+
+  const indexName = String(
+    error?.index || error?.cause?.index || "",
+  ).toLowerCase();
+  if (indexName.includes("email")) return "email";
+  if (indexName.includes("username")) return "username";
 
   const msg = String(error?.message || "").toLowerCase();
   if (msg.includes("email")) return "email";
@@ -84,6 +101,9 @@ const formatErrorResponse = (response, error) => {
   return response.status(500).json({ message: "Internal server error." });
 };
 
+const escapeRegex = (str = "") =>
+  String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const addUser = async (request, response) => {
   try {
     await ensureDbConnection();
@@ -105,8 +125,59 @@ export const addUser = async (request, response) => {
 export const getUsers = async (request, response) => {
   try {
     await ensureDbConnection();
-    const users = await User.find({}).sort({ _id: -1 });
-    response.status(200).json(users);
+
+    const rawSearch =
+      typeof request.query?.search === "string"
+        ? request.query.search.trim()
+        : "";
+    const filter = {};
+
+    if (rawSearch) {
+      const safeRegex = new RegExp(escapeRegex(rawSearch), "i");
+      const orConditions = [
+        { name: safeRegex },
+        { username: safeRegex },
+        { email: safeRegex },
+        { phone: safeRegex },
+      ];
+      if (mongoose.Types.ObjectId.isValid(rawSearch)) {
+        orConditions.push({ _id: new mongoose.Types.ObjectId(rawSearch) });
+      }
+      filter.$or = orConditions;
+    }
+
+    const hasPagination =
+      request.query?.page !== undefined || request.query?.limit !== undefined;
+
+    if (!hasPagination) {
+      const users = await User.find(filter).sort({ createdAt: -1, _id: -1 });
+      return response.status(200).json(users);
+    }
+
+    const page = Math.max(1, parseInt(request.query.page, 10) || 1);
+    const limit = Math.min(
+      100,
+      Math.max(1, parseInt(request.query.limit, 10) || 20),
+    );
+    const skip = (page - 1) * limit;
+
+    const [users, total] = await Promise.all([
+      User.find(filter)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit),
+      User.countDocuments(filter),
+    ]);
+
+    return response.status(200).json({
+      users,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
   } catch (error) {
     console.error("Error fetching users:", error);
     response.status(500).json({ message: "Internal server error." });
@@ -180,6 +251,16 @@ export const deleteUser = async (request, response) => {
 };
 
 export const deleteAllUsers = async (request, response) => {
+  const isConfirmed =
+    request.headers["x-confirm-delete-all"] === "true" ||
+    request.body?.confirm === true;
+
+  if (!isConfirmed) {
+    return response.status(400).json({
+      message: "Confirmation required to delete all users.",
+    });
+  }
+
   try {
     await ensureDbConnection();
     const result = await User.deleteMany({});

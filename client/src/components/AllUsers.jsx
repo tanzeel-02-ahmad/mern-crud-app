@@ -26,10 +26,41 @@ import {
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getUsers, deleteUser, deleteAllUsers } from "../service/api";
 
+const PAGE_SIZE = 20;
+
 const normalizePhoneDigits = (value = "") =>
-  String(value)
-    .replace(/[\s\-()]/g, "")
-    .toLowerCase();
+  String(value).replace(/[^\d]/g, "").toLowerCase();
+
+const getPhoneSearchVariants = (value = "") => {
+  const digits = normalizePhoneDigits(value);
+  if (!digits) return [];
+
+  const variants = new Set([digits]);
+  if (digits.startsWith("0092") && digits.length > 4) {
+    variants.add(digits.slice(4));
+    variants.add(`0${digits.slice(4)}`);
+  } else if (digits.startsWith("92") && digits.length >= 11) {
+    const localPart = digits.slice(2);
+    variants.add(localPart);
+    variants.add(`0${localPart}`);
+  } else if (digits.startsWith("0") && digits.length >= 10) {
+    const withoutZero = digits.slice(1);
+    variants.add(withoutZero);
+    variants.add(`92${withoutZero}`);
+  }
+
+  return Array.from(variants);
+};
+
+const phoneMatchesQuery = (phoneValue = "", queryDigits = "") => {
+  if (!queryDigits) return false;
+  const storedVariants = getPhoneSearchVariants(phoneValue);
+  const queryVariants = getPhoneSearchVariants(queryDigits);
+
+  return storedVariants.some((sv) =>
+    queryVariants.some((qv) => sv.includes(qv)),
+  );
+};
 
 const formatAddedAt = (createdAt) => {
   if (!createdAt) return "—";
@@ -110,7 +141,11 @@ const TRow = styled(TableRow)(({ theme }) => ({
 const AllUsers = () => {
   const [users, setUsers] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [sortBy, setSortBy] = useState("newest");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -127,12 +162,39 @@ const AllUsers = () => {
     }
   }, [location.pathname, location.state, navigate]);
 
-  const getAllUsers = useCallback(async () => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const trimmed = searchQuery.trim();
+      setDebouncedSearch(trimmed);
+      setPage(1);
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const getAllUsers = useCallback(async (targetPage = 1, searchTerm = "") => {
     setLoading(true);
     try {
-      const response = await getUsers();
+      const response = await getUsers({
+        page: targetPage,
+        limit: PAGE_SIZE,
+        ...(searchTerm ? { search: searchTerm } : {}),
+      });
       if (!response?.data) return;
-      setUsers(response.data);
+
+      if (Array.isArray(response.data)) {
+        setUsers(response.data);
+        setPage(1);
+        setTotalPages(1);
+        setTotalCount(response.data.length);
+      } else if (Array.isArray(response.data.users)) {
+        setUsers(response.data.users);
+        setPage(response.data.pagination?.page || targetPage);
+        setTotalPages(response.data.pagination?.totalPages || 1);
+        setTotalCount(
+          response.data.pagination?.total ?? response.data.users.length,
+        );
+      }
       setError("");
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to fetch users.");
@@ -142,12 +204,12 @@ const AllUsers = () => {
   }, []);
 
   useEffect(() => {
-    getAllUsers();
-  }, [getAllUsers]);
+    getAllUsers(page, debouncedSearch);
+  }, [getAllUsers, page, debouncedSearch]);
 
   const visibleUsers = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    const normalizedPhoneQuery = normalizePhoneDigits(query);
+    const queryDigits = normalizePhoneDigits(query);
 
     const filtered = query
       ? users.filter((user) => {
@@ -167,10 +229,8 @@ const AllUsers = () => {
             .toLowerCase()
             .includes(query);
           const normalizedPhoneMatch =
-            normalizedPhoneQuery.length > 0 &&
-            normalizePhoneDigits(user.phone || "").includes(
-              normalizedPhoneQuery,
-            );
+            queryDigits.length >= 3 &&
+            phoneMatchesQuery(user.phone || "", queryDigits);
 
           return (
             idMatch ||
@@ -225,8 +285,11 @@ const AllUsers = () => {
     try {
       if (deleteTarget.type === "all") {
         const res = await deleteAllUsers();
-        const count = res?.data?.deletedCount ?? users.length;
+        const count = res?.data?.deletedCount ?? totalCount;
         setUsers([]);
+        setTotalCount(0);
+        setTotalPages(1);
+        setPage(1);
         setToastMessage(
           `Deleted ${count} ${count === 1 ? "user" : "users"} successfully.`,
         );
@@ -234,8 +297,15 @@ const AllUsers = () => {
         const targetId = deleteTarget.user._id;
         const targetName = deleteTarget.user.name || "User";
         await deleteUser(targetId);
-        setUsers((prev) => prev.filter((item) => item._id !== targetId));
+        const remaining = users.filter((item) => item._id !== targetId);
+        setUsers(remaining);
+        setTotalCount((prev) => Math.max(0, prev - 1));
         setToastMessage(`${targetName} deleted successfully.`);
+        if (remaining.length === 0 && page > 1) {
+          setPage((prev) => prev - 1);
+        } else {
+          getAllUsers(page, debouncedSearch);
+        }
       }
       setError("");
       setDeleteTarget(null);
@@ -261,7 +331,11 @@ const AllUsers = () => {
         type="button"
         size="small"
         aria-label="Clear search"
-        onClick={() => setSearchQuery("")}
+        onClick={() => {
+          setSearchQuery("");
+          setDebouncedSearch("");
+          setPage(1);
+        }}
         sx={{
           minWidth: "24px",
           width: "24px",
@@ -311,7 +385,6 @@ const AllUsers = () => {
             onChange={(e) => setSearchQuery(e.target.value)}
             disabled={loading}
             sx={{ flex: 1, backgroundColor: "#ffffff" }}
-            InputProps={{ endAdornment: clearAdornment }}
             slotProps={{ input: { endAdornment: clearAdornment } }}
           />
 
@@ -468,6 +541,39 @@ const AllUsers = () => {
         </StyledTable>
       </TableContainer>
 
+      {totalPages > 1 && (
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            mt: 2,
+          }}
+        >
+          <Typography variant="body2" color="text.secondary">
+            Page {page} of {totalPages} ({totalCount} total)
+          </Typography>
+          <Box sx={{ display: "flex", gap: 1 }}>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={loading || page <= 1}
+              onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+            >
+              Previous
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={loading || page >= totalPages}
+              onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+            >
+              Next
+            </Button>
+          </Box>
+        </Box>
+      )}
+
       <Dialog
         open={Boolean(deleteTarget)}
         onClose={handleCloseDialog}
@@ -484,7 +590,7 @@ const AllUsers = () => {
           <DialogContentText>
             {isAllDelete
               ? hasActiveSearch
-                ? `A search filter is active (${visibleUsers.length} shown). This will permanently delete ALL ${users.length} users from the database and cannot be undone.`
+                ? `A search filter is active (${visibleUsers.length} shown). This will permanently delete ALL ${totalCount} users from the database and cannot be undone.`
                 : "Are you sure you want to delete all users from the database? This action cannot be undone."
               : `Are you sure you want to delete "${deleteTarget?.user?.name || "this user"}"? This action cannot be undone.`}
           </DialogContentText>
