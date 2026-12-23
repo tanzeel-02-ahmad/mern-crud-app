@@ -178,6 +178,7 @@ const EditUser = () => {
         name="name"
         value={name || ""}
         id="name-input"
+        helperText="Required (up to 100 characters)"
         disabled={submitting}
       />
       <TextField
@@ -187,6 +188,7 @@ const EditUser = () => {
         name="username"
         value={username || ""}
         id="username-input"
+        helperText="Required, unique (up to 40 characters)"
         disabled={submitting}
       />
       <TextField
@@ -197,6 +199,7 @@ const EditUser = () => {
         name="email"
         value={email || ""}
         id="email-input"
+        helperText="Required, unique (e.g., name@example.com)"
         disabled={submitting}
       />
       <TextField
@@ -206,6 +209,7 @@ const EditUser = () => {
         name="phone"
         value={phone || ""}
         id="phone-input"
+        helperText="Required (7-20 digits, spaces/dashes/+/() allowed)"
         disabled={submitting}
       />
       <FormControl>

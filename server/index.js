@@ -2,10 +2,12 @@ import dotenv from "dotenv";
 dotenv.config();
 
 import dns from "dns";
-try {
-  dns.setServers(["8.8.8.8", "8.8.4.4"]);
-} catch (err) {
-  console.warn("Could not override DNS servers:", err.message);
+if (process.env.USE_CUSTOM_DNS === "true") {
+  try {
+    dns.setServers(["8.8.8.8", "8.8.4.4"]);
+  } catch (err) {
+    console.warn("Could not override DNS servers:", err.message);
+  }
 }
 
 import express from "express";

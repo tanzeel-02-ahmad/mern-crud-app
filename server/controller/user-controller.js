@@ -8,28 +8,69 @@ const ensureDbConnection = async () => {
 
 const REQUIRED_FIELDS = ["name", "username", "email", "phone"];
 
+const FIELD_MAX_LENGTHS = {
+  name: 100,
+  username: 40,
+  email: 120,
+  phone: 25,
+};
+
 const pickUserPayload = (body = {}) => {
   const payload = {};
 
   for (const field of REQUIRED_FIELDS) {
     if (body[field] !== undefined) {
-      payload[field] =
+      let value =
         typeof body[field] === "string" ? body[field].trim() : body[field];
+
+      if (field === "email" && typeof value === "string") {
+        value = value.toLowerCase();
+      }
+
+      payload[field] = value;
     }
   }
 
   return payload;
 };
 
-const getMissingFields = (payload) =>
-  REQUIRED_FIELDS.filter(
+const validateUserPayload = (payload) => {
+  const missing = REQUIRED_FIELDS.filter(
     (field) =>
       typeof payload[field] !== "string" || payload[field].length === 0,
   );
 
+  if (missing.length > 0) {
+    return `Please fill all required fields: ${missing.join(", ")}.`;
+  }
+
+  for (const field of REQUIRED_FIELDS) {
+    const maxLen = FIELD_MAX_LENGTHS[field];
+    if (payload[field].length > maxLen) {
+      return `${field[0].toUpperCase()}${field.slice(1)} cannot exceed ${maxLen} characters.`;
+    }
+  }
+
+  return null;
+};
+
+const resolveDuplicateField = (error) => {
+  const keyPatternField = Object.keys(error?.keyPattern || {})[0];
+  if (keyPatternField) return keyPatternField;
+
+  const keyValueField = Object.keys(error?.keyValue || {})[0];
+  if (keyValueField) return keyValueField;
+
+  const msg = String(error?.message || "").toLowerCase();
+  if (msg.includes("email")) return "email";
+  if (msg.includes("username")) return "username";
+
+  return "field";
+};
+
 const formatErrorResponse = (response, error) => {
   if (error?.code === 11000) {
-    const duplicateField = Object.keys(error?.keyPattern || {})[0] || "field";
+    const duplicateField = resolveDuplicateField(error);
     return response
       .status(409)
       .json({ message: `A user with this ${duplicateField} already exists.` });
@@ -47,12 +88,10 @@ export const addUser = async (request, response) => {
   try {
     await ensureDbConnection();
     const payload = pickUserPayload(request.body);
-    const missing = getMissingFields(payload);
+    const validationError = validateUserPayload(payload);
 
-    if (missing.length > 0) {
-      return response.status(400).json({
-        message: `Please fill all required fields: ${missing.join(", ")}.`,
-      });
+    if (validationError) {
+      return response.status(400).json({ message: validationError });
     }
 
     const newUser = new User(payload);
@@ -102,12 +141,10 @@ export const editUser = async (request, response) => {
   try {
     await ensureDbConnection();
     const payload = pickUserPayload(request.body);
-    const missing = getMissingFields(payload);
+    const validationError = validateUserPayload(payload);
 
-    if (missing.length > 0) {
-      return response.status(400).json({
-        message: `Please fill all required fields: ${missing.join(", ")}.`,
-      });
+    if (validationError) {
+      return response.status(400).json({ message: validationError });
     }
 
     const updatedUser = await User.findByIdAndUpdate(id, payload, {

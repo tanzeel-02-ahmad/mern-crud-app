@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Table,
   TableHead,
@@ -10,6 +10,9 @@ import {
   Button,
   Typography,
   Box,
+  TextField,
+  MenuItem,
+  InputAdornment,
   CircularProgress,
   Dialog,
   DialogTitle,
@@ -23,6 +26,38 @@ import {
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getUsers, deleteUser, deleteAllUsers } from "../service/api";
 
+const normalizePhoneDigits = (value = "") =>
+  String(value)
+    .replace(/[\s\-()]/g, "")
+    .toLowerCase();
+
+const formatAddedAt = (createdAt) => {
+  if (!createdAt) return "—";
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return date.toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+};
+
+const getTimestampMs = (user) => {
+  if (user?.createdAt) {
+    const parsed = new Date(user.createdAt).getTime();
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  if (typeof user?._id === "string" && user._id.length >= 8) {
+    const seconds = parseInt(user._id.slice(0, 8), 16);
+    if (!Number.isNaN(seconds)) return seconds * 1000;
+  }
+  return 0;
+};
+
 const StyledTable = styled(Table)(({ theme }) => ({
   width: "100%",
   tableLayout: "fixed",
@@ -34,16 +69,17 @@ const StyledTable = styled(Table)(({ theme }) => ({
 
 const THead = styled(TableRow)(({ theme }) => ({
   "& > th": {
-    fontSize: "13px",
+    fontSize: "12.5px",
     fontWeight: 600,
     background: "#000000",
     color: "#ffffff",
-    padding: "10px 6px",
-    wordBreak: "break-word",
+    padding: "10px 5px",
+    overflowWrap: "anywhere",
     [theme.breakpoints.up("sm")]: {
       fontSize: "16px",
       padding: "14px 16px",
       whiteSpace: "nowrap",
+      overflowWrap: "normal",
     },
     [theme.breakpoints.up("md")]: {
       fontSize: "18px",
@@ -53,13 +89,14 @@ const THead = styled(TableRow)(({ theme }) => ({
 
 const TRow = styled(TableRow)(({ theme }) => ({
   "& > td": {
-    fontSize: "12.5px",
-    padding: "10px 6px",
-    wordBreak: "break-word",
+    fontSize: "12px",
+    padding: "10px 5px",
+    overflowWrap: "anywhere",
+    verticalAlign: "middle",
     [theme.breakpoints.up("sm")]: {
       fontSize: "15px",
       padding: "14px 16px",
-      wordBreak: "normal",
+      overflowWrap: "normal",
     },
     [theme.breakpoints.up("md")]: {
       fontSize: "17px",
@@ -69,6 +106,8 @@ const TRow = styled(TableRow)(({ theme }) => ({
 
 const AllUsers = () => {
   const [users, setUsers] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState("newest");
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -102,6 +141,67 @@ const AllUsers = () => {
   useEffect(() => {
     getAllUsers();
   }, [getAllUsers]);
+
+  const visibleUsers = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const normalizedPhoneQuery = normalizePhoneDigits(query);
+
+    const filtered = query
+      ? users.filter((user) => {
+          const idMatch = String(user._id || "")
+            .toLowerCase()
+            .includes(query);
+          const nameMatch = String(user.name || "")
+            .toLowerCase()
+            .includes(query);
+          const usernameMatch = String(user.username || "")
+            .toLowerCase()
+            .includes(query);
+          const emailMatch = String(user.email || "")
+            .toLowerCase()
+            .includes(query);
+          const rawPhoneMatch = String(user.phone || "")
+            .toLowerCase()
+            .includes(query);
+          const normalizedPhoneMatch =
+            normalizedPhoneQuery.length > 0 &&
+            normalizePhoneDigits(user.phone || "").includes(
+              normalizedPhoneQuery,
+            );
+
+          return (
+            idMatch ||
+            nameMatch ||
+            usernameMatch ||
+            emailMatch ||
+            rawPhoneMatch ||
+            normalizedPhoneMatch
+          );
+        })
+      : [...users];
+
+    if (sortBy === "oldest") {
+      return filtered.sort((a, b) => getTimestampMs(a) - getTimestampMs(b));
+    }
+
+    if (sortBy === "name-asc") {
+      return filtered.sort((a, b) =>
+        String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+          sensitivity: "base",
+        }),
+      );
+    }
+
+    if (sortBy === "name-desc") {
+      return filtered.sort((a, b) =>
+        String(b.name || "").localeCompare(String(a.name || ""), undefined, {
+          sensitivity: "base",
+        }),
+      );
+    }
+
+    return filtered.sort((a, b) => getTimestampMs(b) - getTimestampMs(a));
+  }, [users, searchQuery, sortBy]);
 
   const handleOpenSingleDelete = (user) => {
     setDeleteTarget({ type: "single", user });
@@ -150,30 +250,100 @@ const AllUsers = () => {
   };
 
   const isAllDelete = deleteTarget?.type === "all";
+  const hasActiveSearch = searchQuery.trim().length > 0;
+
+  const clearAdornment = searchQuery ? (
+    <InputAdornment position="end">
+      <Button
+        type="button"
+        size="small"
+        aria-label="Clear search"
+        onClick={() => setSearchQuery("")}
+        sx={{
+          minWidth: "24px",
+          width: "24px",
+          height: "24px",
+          p: 0,
+          borderRadius: "50%",
+          fontSize: "18px",
+          lineHeight: 1,
+          color: "#333333",
+        }}
+      >
+        ×
+      </Button>
+    </InputAdornment>
+  ) : null;
 
   return (
     <Box
       sx={{
         width: { xs: "96%", md: "90%" },
-        margin: { xs: "20px auto 0 auto", md: "50px auto 0 auto" },
+        maxWidth: "100%",
+        overflowX: "clip",
+        margin: { xs: "16px auto 0 auto", md: "50px auto 0 auto" },
       }}
     >
       <Box
         sx={{
           display: "flex",
-          justifyContent: "flex-end",
+          flexDirection: { xs: "column", sm: "row" },
+          justifyContent: "space-between",
+          alignItems: { xs: "stretch", sm: "center" },
+          gap: 1.5,
           mb: 2,
         }}
       >
-        <Button
-          variant="contained"
-          color="error"
-          size="small"
-          onClick={handleOpenDeleteAll}
-          disabled={loading || deleting || users.length === 0}
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: { xs: "column", sm: "row" },
+            gap: 1.5,
+            flex: 1,
+            maxWidth: { sm: "620px" },
+          }}
         >
-          {deleting && isAllDelete ? "Deleting All..." : "Delete All Users"}
-        </Button>
+          <TextField
+            size="small"
+            placeholder="Search by name, email, phone, or ID..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            disabled={loading}
+            sx={{ flex: 1, backgroundColor: "#ffffff" }}
+            InputProps={{ endAdornment: clearAdornment }}
+            slotProps={{ input: { endAdornment: clearAdornment } }}
+          />
+
+          <TextField
+            select
+            size="small"
+            label="Arrange by"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            disabled={loading}
+            sx={{
+              minWidth: { xs: "100%", sm: "175px" },
+              backgroundColor: "#ffffff",
+            }}
+          >
+            <MenuItem value="newest">Newest Added</MenuItem>
+            <MenuItem value="oldest">Oldest Added</MenuItem>
+            <MenuItem value="name-asc">Name (A → Z)</MenuItem>
+            <MenuItem value="name-desc">Name (Z → A)</MenuItem>
+          </TextField>
+        </Box>
+
+        <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+          <Button
+            variant="contained"
+            color="error"
+            size="small"
+            onClick={handleOpenDeleteAll}
+            disabled={loading || deleting || users.length === 0}
+          >
+            {deleting && isAllDelete ? "Deleting All..." : "Delete All Users"}
+          </Button>
+        </Box>
       </Box>
 
       {error && (
@@ -186,6 +356,7 @@ const AllUsers = () => {
         component={Paper}
         sx={{
           width: "100%",
+          maxWidth: "100%",
           overflowX: { xs: "hidden", sm: "auto" },
           boxShadow: "none",
         }}
@@ -196,11 +367,22 @@ const AllUsers = () => {
               <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                 Id
               </TableCell>
-              <TableCell>Name</TableCell>
-              <TableCell>Username</TableCell>
-              <TableCell>Email</TableCell>
-              <TableCell>Phone</TableCell>
-              <TableCell sx={{ width: { xs: "76px", sm: "auto" } }}>
+              <TableCell sx={{ width: { xs: "36%", sm: "auto" } }}>
+                Name
+              </TableCell>
+              <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                Username
+              </TableCell>
+              <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                Email
+              </TableCell>
+              <TableCell sx={{ width: { xs: "36%", sm: "auto" } }}>
+                Phone
+              </TableCell>
+              <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                Added At
+              </TableCell>
+              <TableCell sx={{ width: { xs: "28%", sm: "auto" } }}>
                 Actions
               </TableCell>
             </THead>
@@ -208,7 +390,7 @@ const AllUsers = () => {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
                   <Box
                     sx={{
                       display: "flex",
@@ -222,34 +404,54 @@ const AllUsers = () => {
                   </Box>
                 </TableCell>
               </TableRow>
-            ) : users.length === 0 ? (
+            ) : visibleUsers.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
-                  <Typography variant="body1">No users found.</Typography>
+                <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
+                  <Typography variant="body1">
+                    {hasActiveSearch
+                      ? "No matching users found."
+                      : "No users found."}
+                  </Typography>
                 </TableCell>
               </TableRow>
             ) : (
-              users.map((user) => (
+              visibleUsers.map((user) => (
                 <TRow key={user._id}>
                   <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                     {user._id}
                   </TableCell>
-                  <TableCell>{user.name}</TableCell>
-                  <TableCell>{user.username}</TableCell>
-                  <TableCell>{user.email}</TableCell>
-                  <TableCell>{user.phone}</TableCell>
+                  <TableCell sx={{ width: { xs: "36%", sm: "auto" } }}>
+                    {user.name}
+                  </TableCell>
+                  <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                    {user.username}
+                  </TableCell>
+                  <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                    {user.email}
+                  </TableCell>
+                  <TableCell sx={{ width: { xs: "36%", sm: "auto" } }}>
+                    {user.phone}
+                  </TableCell>
+                  <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                    {formatAddedAt(user.createdAt)}
+                  </TableCell>
                   <TableCell
                     sx={{
                       whiteSpace: { xs: "normal", sm: "nowrap" },
-                      width: { xs: "76px", sm: "auto" },
+                      width: { xs: "28%", sm: "auto" },
                     }}
                   >
                     <Box
                       sx={{
                         display: "flex",
-                        flexDirection: { xs: "column", sm: "row" },
-                        gap: 0.75,
-                        alignItems: { xs: "stretch", sm: "center" },
+                        flexDirection: "column",
+                        gap: 0.6,
+                        alignItems: "stretch",
+                        [(theme) => theme.breakpoints.up("sm")]: {
+                          flexDirection: "row",
+                          gap: 0.75,
+                          alignItems: "center",
+                        },
                       }}
                     >
                       <Button
@@ -260,9 +462,10 @@ const AllUsers = () => {
                         to={`/edit/${user._id}`}
                         sx={{
                           minWidth: 0,
-                          px: { xs: 1, sm: 1.5 },
-                          py: { xs: 0.35, sm: 0.5 },
-                          fontSize: { xs: "11px", sm: "13px" },
+                          width: { xs: "100%", sm: "auto" },
+                          px: { xs: 0.75, sm: 1.5 },
+                          py: { xs: 0.3, sm: 0.5 },
+                          fontSize: { xs: "10.5px", sm: "13px" },
                         }}
                       >
                         Edit
@@ -275,9 +478,10 @@ const AllUsers = () => {
                         onClick={() => handleOpenSingleDelete(user)}
                         sx={{
                           minWidth: 0,
-                          px: { xs: 1, sm: 1.5 },
-                          py: { xs: 0.35, sm: 0.5 },
-                          fontSize: { xs: "11px", sm: "13px" },
+                          width: { xs: "100%", sm: "auto" },
+                          px: { xs: 0.75, sm: 1.5 },
+                          py: { xs: 0.3, sm: 0.5 },
+                          fontSize: { xs: "10.5px", sm: "13px" },
                         }}
                       >
                         Delete
@@ -306,7 +510,9 @@ const AllUsers = () => {
         <DialogContent>
           <DialogContentText>
             {isAllDelete
-              ? "Are you sure you want to delete all users from the database? This action cannot be undone."
+              ? hasActiveSearch
+                ? `A search filter is active (${visibleUsers.length} shown). This will permanently delete ALL ${users.length} users from the database and cannot be undone.`
+                : "Are you sure you want to delete all users from the database? This action cannot be undone."
               : `Are you sure you want to delete "${deleteTarget?.user?.name || "this user"}"? This action cannot be undone.`}
           </DialogContentText>
         </DialogContent>
