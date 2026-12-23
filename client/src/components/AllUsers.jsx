@@ -25,31 +25,44 @@ import { getUsers, deleteUser, deleteAllUsers } from "../service/api";
 
 const StyledTable = styled(Table)(({ theme }) => ({
   width: "100%",
-  minWidth: "650px",
-  [theme.breakpoints.down("sm")]: {
-    minWidth: "600px",
+  tableLayout: "fixed",
+  [theme.breakpoints.up("sm")]: {
+    tableLayout: "auto",
+    minWidth: "650px",
   },
 }));
 
 const THead = styled(TableRow)(({ theme }) => ({
   "& > th": {
-    fontSize: "20px",
+    fontSize: "13px",
+    fontWeight: 600,
     background: "#000000",
     color: "#ffffff",
-    whiteSpace: "nowrap",
-    [theme.breakpoints.down("sm")]: {
-      fontSize: "15px",
-      padding: "10px",
+    padding: "10px 6px",
+    wordBreak: "break-word",
+    [theme.breakpoints.up("sm")]: {
+      fontSize: "16px",
+      padding: "14px 16px",
+      whiteSpace: "nowrap",
+    },
+    [theme.breakpoints.up("md")]: {
+      fontSize: "18px",
     },
   },
 }));
 
 const TRow = styled(TableRow)(({ theme }) => ({
   "& > td": {
-    fontSize: "18px",
-    [theme.breakpoints.down("sm")]: {
-      fontSize: "14px",
-      padding: "10px",
+    fontSize: "12.5px",
+    padding: "10px 6px",
+    wordBreak: "break-word",
+    [theme.breakpoints.up("sm")]: {
+      fontSize: "15px",
+      padding: "14px 16px",
+      wordBreak: "normal",
+    },
+    [theme.breakpoints.up("md")]: {
+      fontSize: "17px",
     },
   },
 }));
@@ -141,8 +154,8 @@ const AllUsers = () => {
   return (
     <Box
       sx={{
-        width: { xs: "95%", md: "90%" },
-        margin: { xs: "24px auto 0 auto", md: "50px auto 0 auto" },
+        width: { xs: "96%", md: "90%" },
+        margin: { xs: "20px auto 0 auto", md: "50px auto 0 auto" },
       }}
     >
       <Box
@@ -155,6 +168,7 @@ const AllUsers = () => {
         <Button
           variant="contained"
           color="error"
+          size="small"
           onClick={handleOpenDeleteAll}
           disabled={loading || deleting || users.length === 0}
         >
@@ -167,19 +181,28 @@ const AllUsers = () => {
           {error}
         </Typography>
       )}
+
       <TableContainer
         component={Paper}
-        sx={{ overflowX: "auto", boxShadow: "none" }}
+        sx={{
+          width: "100%",
+          overflowX: { xs: "hidden", sm: "auto" },
+          boxShadow: "none",
+        }}
       >
         <StyledTable>
           <TableHead>
             <THead>
-              <TableCell>Id</TableCell>
+              <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                Id
+              </TableCell>
               <TableCell>Name</TableCell>
               <TableCell>Username</TableCell>
               <TableCell>Email</TableCell>
               <TableCell>Phone</TableCell>
-              <TableCell>Actions</TableCell>
+              <TableCell sx={{ width: { xs: "76px", sm: "auto" } }}>
+                Actions
+              </TableCell>
             </THead>
           </TableHead>
           <TableBody>
@@ -208,31 +231,58 @@ const AllUsers = () => {
             ) : (
               users.map((user) => (
                 <TRow key={user._id}>
-                  <TableCell>{user._id}</TableCell>
+                  <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                    {user._id}
+                  </TableCell>
                   <TableCell>{user.name}</TableCell>
                   <TableCell>{user.username}</TableCell>
                   <TableCell>{user.email}</TableCell>
                   <TableCell>{user.phone}</TableCell>
-                  <TableCell sx={{ whiteSpace: "nowrap" }}>
-                    <Button
-                      color="primary"
-                      variant="contained"
-                      size="small"
-                      style={{ marginRight: 10 }}
-                      component={Link}
-                      to={`/edit/${user._id}`}
+                  <TableCell
+                    sx={{
+                      whiteSpace: { xs: "normal", sm: "nowrap" },
+                      width: { xs: "76px", sm: "auto" },
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        display: "flex",
+                        flexDirection: { xs: "column", sm: "row" },
+                        gap: 0.75,
+                        alignItems: { xs: "stretch", sm: "center" },
+                      }}
                     >
-                      Edit
-                    </Button>
-                    <Button
-                      color="error"
-                      variant="contained"
-                      size="small"
-                      disabled={deleting}
-                      onClick={() => handleOpenSingleDelete(user)}
-                    >
-                      Delete
-                    </Button>
+                      <Button
+                        color="primary"
+                        variant="contained"
+                        size="small"
+                        component={Link}
+                        to={`/edit/${user._id}`}
+                        sx={{
+                          minWidth: 0,
+                          px: { xs: 1, sm: 1.5 },
+                          py: { xs: 0.35, sm: 0.5 },
+                          fontSize: { xs: "11px", sm: "13px" },
+                        }}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        color="error"
+                        variant="contained"
+                        size="small"
+                        disabled={deleting}
+                        onClick={() => handleOpenSingleDelete(user)}
+                        sx={{
+                          minWidth: 0,
+                          px: { xs: 1, sm: 1.5 },
+                          py: { xs: 0.35, sm: 0.5 },
+                          fontSize: { xs: "11px", sm: "13px" },
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    </Box>
                   </TableCell>
                 </TRow>
               ))
