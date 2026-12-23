@@ -73,12 +73,14 @@ const THead = styled(TableRow)(({ theme }) => ({
     fontWeight: 600,
     background: "#000000",
     color: "#ffffff",
-    padding: "10px 5px",
+    padding: "10px 6px",
+    wordBreak: "break-word",
     overflowWrap: "anywhere",
     [theme.breakpoints.up("sm")]: {
       fontSize: "16px",
       padding: "14px 16px",
       whiteSpace: "nowrap",
+      wordBreak: "normal",
       overflowWrap: "normal",
     },
     [theme.breakpoints.up("md")]: {
@@ -90,12 +92,13 @@ const THead = styled(TableRow)(({ theme }) => ({
 const TRow = styled(TableRow)(({ theme }) => ({
   "& > td": {
     fontSize: "12px",
-    padding: "10px 5px",
+    padding: "10px 6px",
+    wordBreak: "break-word",
     overflowWrap: "anywhere",
-    verticalAlign: "middle",
     [theme.breakpoints.up("sm")]: {
       fontSize: "15px",
       padding: "14px 16px",
+      wordBreak: "normal",
       overflowWrap: "normal",
     },
     [theme.breakpoints.up("md")]: {
@@ -279,9 +282,7 @@ const AllUsers = () => {
     <Box
       sx={{
         width: { xs: "96%", md: "90%" },
-        maxWidth: "100%",
-        overflowX: "clip",
-        margin: { xs: "16px auto 0 auto", md: "50px auto 0 auto" },
+        margin: { xs: "20px auto 0 auto", md: "50px auto 0 auto" },
       }}
     >
       <Box
@@ -356,7 +357,6 @@ const AllUsers = () => {
         component={Paper}
         sx={{
           width: "100%",
-          maxWidth: "100%",
           overflowX: { xs: "hidden", sm: "auto" },
           boxShadow: "none",
         }}
@@ -367,22 +367,14 @@ const AllUsers = () => {
               <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                 Id
               </TableCell>
-              <TableCell sx={{ width: { xs: "36%", sm: "auto" } }}>
-                Name
-              </TableCell>
-              <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
-                Username
-              </TableCell>
-              <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
-                Email
-              </TableCell>
-              <TableCell sx={{ width: { xs: "36%", sm: "auto" } }}>
-                Phone
-              </TableCell>
+              <TableCell>Name</TableCell>
+              <TableCell>Username</TableCell>
+              <TableCell>Email</TableCell>
+              <TableCell>Phone</TableCell>
               <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                 Added At
               </TableCell>
-              <TableCell sx={{ width: { xs: "28%", sm: "auto" } }}>
+              <TableCell sx={{ width: { xs: "72px", sm: "auto" } }}>
                 Actions
               </TableCell>
             </THead>
@@ -420,38 +412,25 @@ const AllUsers = () => {
                   <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                     {user._id}
                   </TableCell>
-                  <TableCell sx={{ width: { xs: "36%", sm: "auto" } }}>
-                    {user.name}
-                  </TableCell>
-                  <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
-                    {user.username}
-                  </TableCell>
-                  <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
-                    {user.email}
-                  </TableCell>
-                  <TableCell sx={{ width: { xs: "36%", sm: "auto" } }}>
-                    {user.phone}
-                  </TableCell>
+                  <TableCell>{user.name}</TableCell>
+                  <TableCell>{user.username}</TableCell>
+                  <TableCell>{user.email}</TableCell>
+                  <TableCell>{user.phone}</TableCell>
                   <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                     {formatAddedAt(user.createdAt)}
                   </TableCell>
                   <TableCell
                     sx={{
                       whiteSpace: { xs: "normal", sm: "nowrap" },
-                      width: { xs: "28%", sm: "auto" },
+                      width: { xs: "72px", sm: "auto" },
                     }}
                   >
                     <Box
                       sx={{
                         display: "flex",
-                        flexDirection: "column",
-                        gap: 0.6,
-                        alignItems: "stretch",
-                        [(theme) => theme.breakpoints.up("sm")]: {
-                          flexDirection: "row",
-                          gap: 0.75,
-                          alignItems: "center",
-                        },
+                        flexDirection: { xs: "column", sm: "row" },
+                        gap: 0.75,
+                        alignItems: { xs: "stretch", sm: "center" },
                       }}
                     >
                       <Button
@@ -462,10 +441,9 @@ const AllUsers = () => {
                         to={`/edit/${user._id}`}
                         sx={{
                           minWidth: 0,
-                          width: { xs: "100%", sm: "auto" },
-                          px: { xs: 0.75, sm: 1.5 },
-                          py: { xs: 0.3, sm: 0.5 },
-                          fontSize: { xs: "10.5px", sm: "13px" },
+                          px: { xs: 1, sm: 1.5 },
+                          py: { xs: 0.35, sm: 0.5 },
+                          fontSize: { xs: "11px", sm: "13px" },
                         }}
                       >
                         Edit
@@ -478,10 +456,9 @@ const AllUsers = () => {
                         onClick={() => handleOpenSingleDelete(user)}
                         sx={{
                           minWidth: 0,
-                          width: { xs: "100%", sm: "auto" },
-                          px: { xs: 0.75, sm: 1.5 },
-                          py: { xs: 0.3, sm: 0.5 },
-                          fontSize: { xs: "10.5px", sm: "13px" },
+                          px: { xs: 1, sm: 1.5 },
+                          py: { xs: 0.35, sm: 0.5 },
+                          fontSize: { xs: "11px", sm: "13px" },
                         }}
                       >
                         Delete
