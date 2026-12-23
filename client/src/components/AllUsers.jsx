@@ -69,11 +69,11 @@ const StyledTable = styled(Table)(({ theme }) => ({
 
 const THead = styled(TableRow)(({ theme }) => ({
   "& > th": {
-    fontSize: "12.5px",
+    fontSize: "11px",
     fontWeight: 600,
     background: "#000000",
     color: "#ffffff",
-    padding: "10px 6px",
+    padding: "8px 4px",
     wordBreak: "break-word",
     overflowWrap: "anywhere",
     [theme.breakpoints.up("sm")]: {
@@ -91,8 +91,8 @@ const THead = styled(TableRow)(({ theme }) => ({
 
 const TRow = styled(TableRow)(({ theme }) => ({
   "& > td": {
-    fontSize: "12px",
-    padding: "10px 6px",
+    fontSize: "10.5px",
+    padding: "8px 4px",
     wordBreak: "break-word",
     overflowWrap: "anywhere",
     [theme.breakpoints.up("sm")]: {
@@ -281,8 +281,8 @@ const AllUsers = () => {
   return (
     <Box
       sx={{
-        width: { xs: "96%", md: "90%" },
-        margin: { xs: "20px auto 0 auto", md: "50px auto 0 auto" },
+        width: { xs: "98%", md: "90%" },
+        margin: { xs: "16px auto 0 auto", md: "50px auto 0 auto" },
       }}
     >
       <Box
@@ -371,10 +371,8 @@ const AllUsers = () => {
               <TableCell>Username</TableCell>
               <TableCell>Email</TableCell>
               <TableCell>Phone</TableCell>
-              <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
-                Added At
-              </TableCell>
-              <TableCell sx={{ width: { xs: "72px", sm: "auto" } }}>
+              <TableCell>Added At</TableCell>
+              <TableCell sx={{ width: { xs: "58px", sm: "auto" } }}>
                 Actions
               </TableCell>
             </THead>
@@ -416,20 +414,18 @@ const AllUsers = () => {
                   <TableCell>{user.username}</TableCell>
                   <TableCell>{user.email}</TableCell>
                   <TableCell>{user.phone}</TableCell>
-                  <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
-                    {formatAddedAt(user.createdAt)}
-                  </TableCell>
+                  <TableCell>{formatAddedAt(user.createdAt)}</TableCell>
                   <TableCell
                     sx={{
                       whiteSpace: { xs: "normal", sm: "nowrap" },
-                      width: { xs: "72px", sm: "auto" },
+                      width: { xs: "58px", sm: "auto" },
                     }}
                   >
                     <Box
                       sx={{
                         display: "flex",
                         flexDirection: { xs: "column", sm: "row" },
-                        gap: 0.75,
+                        gap: 0.6,
                         alignItems: { xs: "stretch", sm: "center" },
                       }}
                     >
@@ -441,9 +437,9 @@ const AllUsers = () => {
                         to={`/edit/${user._id}`}
                         sx={{
                           minWidth: 0,
-                          px: { xs: 1, sm: 1.5 },
-                          py: { xs: 0.35, sm: 0.5 },
-                          fontSize: { xs: "11px", sm: "13px" },
+                          px: { xs: 0.6, sm: 1.5 },
+                          py: { xs: 0.3, sm: 0.5 },
+                          fontSize: { xs: "10px", sm: "13px" },
                         }}
                       >
                         Edit
@@ -456,9 +452,9 @@ const AllUsers = () => {
                         onClick={() => handleOpenSingleDelete(user)}
                         sx={{
                           minWidth: 0,
-                          px: { xs: 1, sm: 1.5 },
-                          py: { xs: 0.35, sm: 0.5 },
-                          fontSize: { xs: "11px", sm: "13px" },
+                          px: { xs: 0.6, sm: 1.5 },
+                          py: { xs: 0.3, sm: 0.5 },
+                          fontSize: { xs: "10px", sm: "13px" },
                         }}
                       >
                         Delete
